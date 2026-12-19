@@ -756,12 +756,17 @@
         submitBtn.disabled = true;
         submitBtn.textContent = "제출 중...";
         try {
+          const formData = new FormData(form);
           const res = await fetch(FORM_ENDPOINT, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify(payload)
+            headers: { "Accept": "application/json" },
+            body: formData
           });
-          if (!res.ok) throw new Error("submit failed");
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            const msg = errBody.error || (errBody.errors && errBody.errors[0] && errBody.errors[0].message) || ("HTTP " + res.status);
+            throw new Error(msg);
+          }
           resultTitle.textContent = "가입 신청이 정상 접수되었어요!";
           resultDesc.textContent = "운영진이 확인 후 입력해 주신 카카오톡 ID 또는 연락처로 안내드릴게요.";
           summaryText.style.display = "none";
@@ -769,7 +774,7 @@
           form.reset();
         } catch (err) {
           resultTitle.textContent = "전송 중 문제가 발생했어요";
-          resultDesc.textContent = "아래 신청 내용을 길게 눌러 복사한 뒤 운영진에게 전달해 주세요.";
+          resultDesc.textContent = "아래 신청 내용을 길게 눌러 복사한 뒤 운영진에게 전달해 주세요. (" + (err && err.message ? err.message : "네트워크 오류") + ")";
           summaryText.textContent = lastSummary;
           summaryText.style.display = "block";
           resultBox.classList.add("show");
