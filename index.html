@@ -410,6 +410,29 @@
       font-size: 1rem;
     }
 
+    .submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .cooldown-notice {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(214, 0, 28, 0.12);
+      border: 1px solid rgba(214, 0, 28, 0.4);
+      color: #fecaca;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .cooldown-notice.show {
+      display: block;
+    }
+
     .result-box {
       display: none;
       margin-top: 20px;
@@ -671,6 +694,7 @@
             </label>
 
             <button type="submit" class="btn-primary submit-btn" id="submitBtn">가입 신청서 제출하기</button>
+            <p class="cooldown-notice" id="cooldownNotice" role="status" aria-live="polite"></p>
           </form>
 
           <div class="result-box" id="resultBox">
@@ -705,10 +729,12 @@
     function openApplyModal() {
       applyModal.classList.add("open");
       document.body.style.overflow = "hidden";
+      syncCooldown();
     }
     function closeApplyModal() {
       applyModal.classList.remove("open");
       document.body.style.overflow = "";
+      stopCooldownTicker();
     }
     applyModal.addEventListener("click", (e) => {
       if (e.target === applyModal) closeApplyModal();
@@ -726,10 +752,92 @@
     const resultTitle = document.getElementById("resultTitle");
     const resultDesc = document.getElementById("resultDesc");
     const summaryText = document.getElementById("summaryText");
+    const cooldownNotice = document.getElementById("cooldownNotice");
     let lastSummary = "";
+
+    // 가입 신청 10분 재신청 제한
+    const COOLDOWN_KEY = "victoria_join_cooldown_until";
+    const COOLDOWN_MS = 10 * 60 * 1000;
+    let cooldownTimer = null;
+    let isSubmitting = false;
+
+    function getCooldownUntil() {
+      try {
+        const raw = localStorage.getItem(COOLDOWN_KEY);
+        if (!raw) return 0;
+        const until = parseInt(raw, 10);
+        if (!Number.isFinite(until)) return 0;
+        if (until <= Date.now()) {
+          localStorage.removeItem(COOLDOWN_KEY);
+          return 0;
+        }
+        return until;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function setCooldownUntil(until) {
+      try {
+        if (until > 0) localStorage.setItem(COOLDOWN_KEY, String(until));
+        else localStorage.removeItem(COOLDOWN_KEY);
+      } catch (e) {}
+    }
+
+    function formatRemaining(ms) {
+      const totalSec = Math.max(1, Math.ceil(ms / 1000));
+      const min = Math.floor(totalSec / 60);
+      const sec = totalSec % 60;
+      return min + "분 " + sec + "초";
+    }
+
+    // 남은 시간이 있으면 버튼 비활성화 + 안내 표시, 없으면 원래 상태로 복구
+    function applyCooldownState() {
+      const remaining = getCooldownUntil() - Date.now();
+      if (remaining > 0) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "재신청 대기 중";
+        cooldownNotice.textContent = "이미 신청이 접수되었어요. 약 " + formatRemaining(remaining) + " 후에 다시 신청할 수 있어요.";
+        cooldownNotice.classList.add("show");
+        return true;
+      }
+      cooldownNotice.classList.remove("show");
+      cooldownNotice.textContent = "";
+      if (!isSubmitting) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "가입 신청서 제출하기";
+      }
+      return false;
+    }
+
+    function stopCooldownTicker() {
+      if (cooldownTimer) {
+        clearInterval(cooldownTimer);
+        cooldownTimer = null;
+      }
+    }
+
+    function startCooldownTicker() {
+      if (cooldownTimer) return;
+      cooldownTimer = setInterval(() => {
+        if (!applyCooldownState()) stopCooldownTicker();
+      }, 1000);
+    }
+
+    function syncCooldown() {
+      if (applyCooldownState()) startCooldownTicker();
+      else stopCooldownTicker();
+    }
+
+    // 페이지 로드 시 쿨다운 확인
+    syncCooldown();
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (getCooldownUntil() > 0) {
+        syncCooldown();
+        return;
+      }
       const payload = {
         name: document.getElementById("name").value.trim(),
         birth: document.getElementById("birth").value.trim(),
@@ -746,6 +854,7 @@
         `• 가입 희망 사유: ${payload.reason}`;
 
       if (FORM_ENDPOINT) {
+        isSubmitting = true;
         submitBtn.disabled = true;
         submitBtn.textContent = "제출 중...";
         try {
@@ -765,6 +874,7 @@
           summaryText.style.display = "none";
           resultBox.classList.add("show");
           form.reset();
+          setCooldownUntil(Date.now() + COOLDOWN_MS);
         } catch (err) {
           resultTitle.textContent = "전송 중 문제가 발생했어요";
           resultDesc.textContent = "아래 신청 내용을 길게 눌러 복사한 뒤 운영진에게 전달해 주세요. (" + (err && err.message ? err.message : "네트워크 오류") + ")";
@@ -772,8 +882,8 @@
           summaryText.style.display = "block";
           resultBox.classList.add("show");
         } finally {
-          submitBtn.disabled = false;
-          submitBtn.textContent = "가입 신청서 제출하기";
+          isSubmitting = false;
+          syncCooldown();
         }
       } else {
         resultTitle.textContent = "신청서 작성이 완료되었어요!";
