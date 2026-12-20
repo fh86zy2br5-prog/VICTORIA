@@ -641,7 +641,7 @@
       <button type="button" class="modal-close" aria-label="닫기" onclick="closeApplyModal()">×</button>
       
           <h2 class="section-title">가입 신청</h2>
-          <p class="section-desc">아래 정보를 남겨 주시면 운영진이 확인 후 카카오톡으로 연락드릴게요.</p>
+          <p class="section-desc">아래 정보를 남겨 주시면 운영진이 확인 후 연락드릴게요.</p>
 
           <form id="joinForm">
             <div class="field">
@@ -660,18 +660,13 @@
             </div>
 
             <div class="field">
-              <label for="kakao">카카오톡 ID <span class="req">*</span></label>
-              <input id="kakao" name="kakao" type="text" required />
-            </div>
-
-            <div class="field">
               <label for="reason">가입 희망 사유 <span class="req">*</span></label>
               <textarea id="reason" name="reason" required></textarea>
             </div>
 
             <label class="checkbox-row">
               <input id="agree" type="checkbox" required />
-              <span>가입 신청 확인 및 안내 연락을 위해 입력한 정보(이름, 생년월일, 연락처, 카톡 ID)를 활용하는 데 동의합니다.</span>
+              <span>가입 신청 확인 및 안내 연락을 위해 입력한 정보(이름, 생년월일, 연락처)를 활용하는 데 동의합니다.</span>
             </label>
 
             <button type="submit" class="btn-primary submit-btn" id="submitBtn">가입 신청서 제출하기</button>
@@ -738,7 +733,6 @@
         name: document.getElementById("name").value.trim(),
         birth: document.getElementById("birth").value.trim(),
         phone: document.getElementById("phone").value.trim(),
-        kakao: document.getElementById("kakao").value.trim(),
         reason: document.getElementById("reason").value.trim(),
         submittedAt: new Date().toLocaleString("ko-KR")
       };
@@ -748,7 +742,6 @@
         `• 이름: ${payload.name}\n` +
         `• 생년월일: ${payload.birth}\n` +
         `• 연락처: ${payload.phone}\n` +
-        `• 카톡 ID: ${payload.kakao}\n` +
         `• 가입 희망 사유: ${payload.reason}`;
 
       if (FORM_ENDPOINT) {
@@ -767,7 +760,7 @@
             throw new Error(msg);
           }
           resultTitle.textContent = "가입 신청이 정상 접수되었어요!";
-          resultDesc.textContent = "운영진이 확인 후 입력해 주신 카카오톡 ID 또는 연락처로 안내드릴게요.";
+          resultDesc.textContent = "운영진이 확인 후 입력해 주신 연락처로 안내드릴게요.";
           summaryText.style.display = "none";
           resultBox.classList.add("show");
           form.reset();
